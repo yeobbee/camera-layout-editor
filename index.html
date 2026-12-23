@@ -47,7 +47,7 @@ document.querySelector('#save').onclick=async()=>{saveAll();await saveCloud();do
 
 
 
-const saved=JSON.parse(localStorage.getItem('shoot-layout-all')||'null');if(saved){Object.assign(sceneData,saved);if(Array.isArray(saved.__pages))pageNames=saved}loadScene(scene);
+let saved=null;try{saved=JSON.parse(localStorage.getItem('shoot-layout-all')||'null')}catch(e){console.warn('저장된 로컬 배치 데이터를 읽지 못했습니다.',e);localStorage.removeItem('shoot-layout-all')}if(saved&&typeof saved==='object'){Object.assign(sceneData,saved);if(Array.isArray(saved.__pages))pageNames=saved.__pages.slice()}loadScene(scene);
 let activeProject=null;
 const SB_URL='https://wclxhytgxxpwjjpugtjj.supabase.co',SB_KEY='sb_publishable_AYUmfYNPGVjD60Yx_5eHzw_iqZGh6qc';
 const sb=window.supabase?.createClient?window.supabase.createClient(SB_URL,SB_KEY):null;
