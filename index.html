@@ -63,7 +63,7 @@ document.querySelectorAll('[data-add]').forEach(b=>b.addEventListener('click',()
 document.querySelector('#del').onclick=()=>{const ids=selectedIds.size?selectedIds:new Set(sel?[sel]:[]);if(!ids.size)return;pushHistory();items=items.filter(o=>!ids.has(o.id));sel=null;selectedIds.clear();render();saveAll();if(activeProject)saveCloud().catch(console.error)};document.addEventListener('keydown',e=>{if(e.key!=='Delete'&&e.key!=='Backspace')return;if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)||document.activeElement?.isContentEditable)return;if(pageFocus){e.preventDefault();deleteCurrentPage();return}if(selectedIds.size||sel!==null){e.preventDefault();const ids=selectedIds.size?selectedIds:new Set([sel]);pushHistory();items=items.filter(o=>!ids.has(o.id));sel=null;selectedIds.clear();render();saveAll();if(activeProject)saveCloud().catch(console.error)}});
 document.querySelector('#dup').onclick=()=>{const chosen=items.filter(o=>selectedIds.has(o.id)||(selectedIds.size===0&&o.id===sel));if(chosen.length){pushHistory();const copies=chosen.map(o=>({...o,id:uid(),x:o.x+30,y:o.y+30,name:o.name+' 복사'}));items.push(...copies);selectedIds=new Set(copies.map(o=>o.id));sel=copies[copies.length-1].id;render();saveAll();if(activeProject)saveCloud().catch(console.error)}};
 document.querySelector('#reset').onclick=()=>{if(confirm('현재 페이지 배치를 초기화할까요?')){pushHistory();items=[];sceneData[scene]=[];sel=null;render();renderPages();saveAll();if(activeProject)saveCloud()}};
-let autoSaveTimer=null,remoteChannel=null,savingCloud=false,applyingRemote=false;
+let autoSaveTimer=null,remoteChannel=null,remotePollTimer=null,savingCloud=false,applyingRemote=false;
 function saveAllLocalOnly(){localStorage.setItem('shoot-layout-all',JSON.stringify({...sceneData,[scene]:items,__pages:pageNames}))}
 function scheduleCloudSave(){if(!activeProject||!sb||applyingRemote)return;clearTimeout(autoSaveTimer);autoSaveTimer=setTimeout(async()=>{try{await saveCloud();const st=document.querySelector('#status');if(st)st.textContent='자동 저장됨 · 실시간 공유 중'}catch(err){console.error(err);const st=document.querySelector('#status');if(st)st.textContent='자동 저장 실패 · 연결을 확인하세요'}},350)}
 function saveAll(){sceneData[scene]=items.map(o=>({...o}));localStorage.setItem('shoot-layout-all',JSON.stringify({...sceneData,[scene]:items,__pages:pageNames}));scheduleCloudSave()}
@@ -79,8 +79,34 @@ const homeView=document.querySelector('#homeView'),editorView=document.querySele
 function showHome(){homeView.hidden=false;editorView.hidden=true;document.querySelector('#homeBtn').hidden=true;if(!sb){document.querySelector('#projectList').textContent='서버 연결 모듈을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.';return}loadProjects()}
 function showEditor(){homeView.hidden=true;editorView.hidden=false;document.querySelector('#homeBtn').hidden=false}
 async function loadProjects(){if(!sb){showHome();return}const {data,error}=await sb.from('layout_projects').select('*').order('updated_at',{ascending:false});const root=document.querySelector('#projectList');root.innerHTML='';if(error){root.textContent='프로젝트를 불러오지 못했습니다: '+error.message;return}data.forEach(p=>{const card=document.createElement('div');card.className='project-card';const h=document.createElement('h3');h.textContent=p.name;const meta=document.createElement('p');meta.textContent=new Date(p.updated_at).toLocaleString('ko-KR');const open=document.createElement('button');open.textContent='열기';open.onclick=()=>openProject(p);card.append(h,meta,open);card.onclick=()=>openProject(p);root.append(card)})}
-async function openProject(p){if(remoteChannel){sb.removeChannel(remoteChannel);remoteChannel=null}clearTimeout(autoSaveTimer);historyStack=[];historyIndex=-1;activeProject=p.id;const d=p.data||{};pageNames=Array.isArray(d.pages)?d.pages.slice():Object.keys(presets);for(const k of Object.keys(sceneData))delete sceneData[k];Object.assign(sceneData,d.scenes||{});syncSequence();scene=pageNames[0]||'오프닝';items=(sceneData[scene]||[]).map(o=>({...o}));syncSequence();sel=null;selectedIds.clear();render();renderPages();updateSceneTitle();showEditor();pushHistory();document.querySelector('#status').textContent=p.name;
-remoteChannel=sb.channel('layout-project-'+p.id).on('postgres_changes',{event:'UPDATE',schema:'public',table:'layout_projects',filter:'id=eq.'+p.id},payload=>{if(payload.new?.id!==activeProject||savingCloud)return;const incoming=payload.new.data;if(!incoming?.scenes||!Array.isArray(incoming.pages))return;applyingRemote=true;clearTimeout(autoSaveTimer);const previousScene=scene,previousSel=sel,previousSelected=new Set(selectedIds);pageNames=incoming.pages.slice();for(const k of Object.keys(sceneData))delete sceneData[k];Object.assign(sceneData,JSON.parse(JSON.stringify(incoming.scenes)));scene=pageNames.includes(previousScene)?previousScene:(pageNames[0]||'오프닝');items=(sceneData[scene]||[]).map(o=>({...o}));const available=new Set(items.map(o=>o.id));selectedIds=new Set([...previousSelected].filter(id=>available.has(id)));sel=available.has(previousSel)?previousSel:(selectedIds.size?[...selectedIds].at(-1):null);if(sel)selectedIds.add(sel);render();renderPages();saveAllLocalOnly();document.querySelector('#status').textContent='다른 사용자의 수정이 실시간 반영됨';applyingRemote=false}).subscribe();
+async function openProject(p){if(remoteChannel){sb.removeChannel(remoteChannel);remoteChannel=null}if(remotePollTimer){clearInterval(remotePollTimer);remotePollTimer=null}clearTimeout(autoSaveTimer);historyStack=[];historyIndex=-1;activeProject=p.id;const d=p.data||{};pageNames=Array.isArray(d.pages)?d.pages.slice():Object.keys(presets);for(const k of Object.keys(sceneData))delete sceneData[k];Object.assign(sceneData,d.scenes||{});syncSequence();scene=pageNames[0]||'오프닝';items=(sceneData[scene]||[]).map(o=>({...o}));syncSequence();sel=null;selectedIds.clear();render();renderPages();updateSceneTitle();showEditor();pushHistory();document.querySelector('#status').textContent=p.name;
+// 1분마다 서버 데이터를 확인한다. 실시간 채널 이벤트로 화면을 다시 그리지 않는다.
+remotePollTimer=setInterval(async()=>{
+if(!activeProject||!sb||savingCloud||applyingRemote||drag||autoSaveTimer)return;
+try{
+const {data:row,error}=await sb.from('layout_projects').select('data').eq('id',activeProject).single();
+if(error)throw error;
+const incoming=row?.data;
+if(!incoming?.scenes||!Array.isArray(incoming.pages))return;
+const localSnapshot=JSON.stringify({pages:pageNames,scenes:sceneData});
+const remoteSnapshot=JSON.stringify({pages:incoming.pages,scenes:incoming.scenes});
+if(localSnapshot===remoteSnapshot)return;
+applyingRemote=true;
+const previousScene=scene,previousSel=sel,previousSelected=new Set(selectedIds);
+pageNames=incoming.pages.slice();
+for(const k of Object.keys(sceneData))delete sceneData[k];
+Object.assign(sceneData,JSON.parse(JSON.stringify(incoming.scenes)));
+scene=pageNames.includes(previousScene)?previousScene:(pageNames[0]||'오프닝');
+items=(sceneData[scene]||[]).map(o=>({...o}));
+const available=new Set(items.map(o=>o.id));
+selectedIds=new Set([...previousSelected].filter(id=>available.has(id)));
+sel=available.has(previousSel)?previousSel:(selectedIds.size?[...selectedIds].at(-1):null);
+if(sel)selectedIds.add(sel);
+render();renderPages();saveAllLocalOnly();
+document.querySelector('#status').textContent='서버 수정사항 반영됨 · 1분 간격 확인';
+} catch(err){console.error('1분 간격 동기화 실패:',err)}
+finally{applyingRemote=false}
+},60000);
 }
 document.querySelector('#newProject').onclick=async()=>{if(!sb){alert('서버 연결이 되지 않았습니다. 새로고침해 주세요.');return}const name=prompt('프로젝트 이름을 입력하세요','새 촬영 프로젝트');if(!name)return;const data={pages:['오프닝','펀치','펀치 측정 촬영'],scenes:{'오프닝':presets['오프닝'].map(a=>fresh(...a)),'펀치':presets['펀치'].map(a=>fresh(...a)),'펀치 측정 촬영':presets['펀치 측정 촬영'].map(a=>fresh(...a))}};const {data:row,error}=await sb.from('layout_projects').insert({name,data}).select().single();if(error){alert('프로젝트 생성 실패: '+error.message);return}openProject(row)}
 async function saveCloud(){if(!activeProject||!sb)return;sceneData[scene]=items.map(o=>({...o}));const payload={pages:pageNames,scenes:sceneData};savingCloud=true;try{const {error}=await sb.from('layout_projects').update({data:payload,updated_at:new Date().toISOString()}).eq('id',activeProject);if(error)throw error}finally{setTimeout(()=>{savingCloud=false},500)}}
