@@ -118,6 +118,9 @@ const previousItems=items,previousSel=sel,previousSelected=new Set(selectedIds);
 items=data.map(o=>({...o}));sel=null;selectedIds.clear();drawBoard();
 const out=board.cloneNode(true);
 items=previousItems;sel=previousSel;selectedIds=previousSelected;render();
+// PDF에서는 회전·크기 조절·촬영 방향 조작용 핸들을 완전히 제거한다.
+out.querySelectorAll('.transform-handle').forEach(el=>el.remove());
+out.querySelectorAll('.obj').forEach(el=>el.classList.remove('selected'));
 out.setAttribute('xmlns',NS);out.setAttribute('width','2000');out.setAttribute('height','1300');
 const defs=document.createElementNS(NS,'defs'),pattern=document.createElementNS(NS,'pattern');
 pattern.setAttribute('id','pdfGrid');pattern.setAttribute('width','24');pattern.setAttribute('height','24');pattern.setAttribute('patternUnits','userSpaceOnUse');
