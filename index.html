@@ -28,6 +28,9 @@ function loadScene(n){if(scene)sceneData[scene]=items.map(o=>({...o}));scene=n;i
 function updateSceneTitle(){const el=document.querySelector('#sceneTitle');if(!el)return;el.textContent=scene;el.ondblclick=()=>{const input=document.createElement('input');input.value=scene;el.textContent='';el.append(input);input.focus();input.select();const finish=()=>{const name=input.value.trim();if(name&&name!==scene&&!pageNames.includes(name)){pushHistory();const old=scene;pageNames=pageNames.map(n=>n===old?name:n);sceneData[name]=sceneData[old]||items.map(o=>({...o}));delete sceneData[old];scene=name;saveAll();renderPages();if(activeProject)saveCloud().catch(console.error)}updateSceneTitle()};input.onkeydown=e=>{if(e.key==='Enter')input.blur();if(e.key==='Escape'){input.value=scene;input.blur()}};input.onblur=finish}}
 function svg(tag,a,p){let e=document.createElementNS(NS,tag);Object.entries(a).forEach(([k,v])=>e.setAttribute(k,v));p.append(e);return e}
 function render(){drawBoard();updateList();updateProps();updateSceneTitle()}
+// 편집 패널로 포인터를 옮기거나 입력해도 도면 선택 상태를 유지한다.
+props.addEventListener('pointerdown',e=>{e.stopPropagation();pageFocus=false;});
+props.addEventListener('mousedown',e=>{e.stopPropagation();pageFocus=false;});
 let historyStack=[],historyIndex=-1,historyBusy=false;
 function historyState(){return JSON.stringify({scene,pageNames,sceneData,items,seq})}
 function updateHistoryButtons(){const u=document.querySelector("#undo"),r=document.querySelector("#redo");if(u)u.disabled=historyIndex<=0;if(r)r.disabled=historyIndex<0||historyIndex>=historyStack.length-1}
