@@ -65,7 +65,7 @@ document.querySelector('#dup').onclick=()=>{const chosen=items.filter(o=>selecte
 document.querySelector('#reset').onclick=()=>{if(confirm('현재 페이지 배치를 초기화할까요?')){pushHistory();items=[];sceneData[scene]=[];sel=null;render();renderPages();saveAll();if(activeProject)saveCloud()}};
 let autoSaveTimer=null,remoteChannel=null,remotePollTimer=null,savingCloud=false,applyingRemote=false;
 function saveAllLocalOnly(){localStorage.setItem('shoot-layout-all',JSON.stringify({...sceneData,[scene]:items,__pages:pageNames}))}
-function scheduleCloudSave(){if(!activeProject||!sb||applyingRemote)return;clearTimeout(autoSaveTimer);autoSaveTimer=setTimeout(async()=>{try{await saveCloud();const st=document.querySelector('#status');if(st)st.textContent='자동 저장됨 · 실시간 공유 중'}catch(err){console.error(err);const st=document.querySelector('#status');if(st)st.textContent='자동 저장 실패 · 연결을 확인하세요'}},350)}
+function scheduleCloudSave(){if(!activeProject||!sb||applyingRemote)return;clearTimeout(autoSaveTimer);autoSaveTimer=setTimeout(async()=>{autoSaveTimer=null;try{await saveCloud();const st=document.querySelector('#status');if(st)st.textContent='자동 저장됨 · 실시간 공유 중'}catch(err){console.error(err);const st=document.querySelector('#status');if(st)st.textContent='자동 저장 실패 · 연결을 확인하세요'}},350)}
 function saveAll(){sceneData[scene]=items.map(o=>({...o}));localStorage.setItem('shoot-layout-all',JSON.stringify({...sceneData,[scene]:items,__pages:pageNames}));scheduleCloudSave()}
 document.querySelector('#save').onclick=async()=>{saveAll();await saveCloud();document.querySelector('#status').textContent='프로젝트에 저장했습니다.'};
 
