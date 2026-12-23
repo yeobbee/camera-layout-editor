@@ -53,7 +53,7 @@ document.querySelector('#save').onclick=async()=>{saveAll();await saveCloud();do
 
 
 
-let saved=null;try{saved=JSON.parse(localStorage.getItem('shoot-layout-all')||'null')}catch(e){console.warn('저장된 로컬 배치 데이터를 읽지 못했습니다.',e);localStorage.removeItem('shoot-layout-all')}if(saved&&typeof saved==='object'){Object.assign(sceneData,saved);if(Array.isArray(saved.__pages))pageNames=saved.__pages.slice()}loadScene(scene);pushHistory();
+let saved=null;try{saved=JSON.parse(localStorage.getItem('shoot-layout-all')||'null')}catch(e){console.warn('저장된 로컬 배치 데이터를 읽지 못했습니다.',e)}if(saved&&typeof saved==='object'&&!Array.isArray(saved)){Object.entries(saved).forEach(([k,v])=>{if(k!=='__pages'&&Array.isArray(v))sceneData[k]=v});if(Array.isArray(saved.__pages))pageNames=saved.__pages.filter(x=>typeof x==='string')};if(!pageNames.length)pageNames=Object.keys(presets);if(!pageNames.includes(scene))scene=pageNames[0]||'오프닝';if(!Array.isArray(sceneData[scene]))sceneData[scene]=(presets[scene]||[]).map(a=>fresh(...a));loadScene(scene);pushHistory();
 let activeProject=null;
 const SB_URL='https://wclxhytgxxpwjjpugtjj.supabase.co',SB_KEY='sb_publishable_AYUmfYNPGVjD60Yx_5eHzw_iqZGh6qc';
 const sb=window.supabase?.createClient?window.supabase.createClient(SB_URL,SB_KEY):null;
