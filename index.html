@@ -48,7 +48,7 @@ document.querySelector('#del').onclick=()=>{if(sel===null)return;pushHistory();i
 document.querySelector('#dup').onclick=()=>{let o=items.find(x=>x.id===sel);if(o){pushHistory();let n={...o,id:uid(),x:o.x+30,y:o.y+30,name:o.name+' 복사'};items.push(n);sel=n.id;render()}};
 function setMode(m){mode=m;board.classList.toggle('view3d',m==='3d');document.querySelector('#mode2').classList.toggle('active',m==='2d');document.querySelector('#mode3').classList.toggle('active',m==='3d');document.querySelector('#status').textContent=m==='3d'?'3D 투영 보기 (실제 3D 모델이 아닌 미리보기)':'2D 평면도'}
 document.querySelector('#mode2').onclick=()=>setMode('2d');document.querySelector('#mode3').onclick=()=>setMode('3d');
-document.querySelector('#reset').onclick=()=>{if(confirm('현재 페이지 배치를 초기화할까요?')){pushHistory();sceneData[scene]=[];loadScene(scene);saveAll();if(activeProject)saveCloud()}};
+document.querySelector('#reset').onclick=()=>{if(confirm('현재 페이지 배치를 초기화할까요?')){pushHistory();items=[];sceneData[scene]=[];sel=null;render();renderPages();saveAll();if(activeProject)saveCloud()}};
 function saveAll(){sceneData[scene]=items.map(o=>({...o}));localStorage.setItem('shoot-layout-all',JSON.stringify({...sceneData,[scene]:items,__pages:pageNames}))}
 document.querySelector('#save').onclick=async()=>{saveAll();await saveCloud();document.querySelector('#status').textContent='프로젝트에 저장했습니다.'};
 
