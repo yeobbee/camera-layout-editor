@@ -9,11 +9,12 @@
 <aside class="right"><h2>선택 요소 편집</h2><div id="props" class="hint">도면에서 요소를 선택하세요.</div><hr><h2>요소 목록</h2><div id="list"></div></aside></div>
 <script>
 const NS='http://www.w3.org/2000/svg',board=document.querySelector('#board'),props=document.querySelector('#props'),list=document.querySelector('#list'),pages=document.querySelector('#pages');
-let items=[],sel=null,seq=0,scene='오프닝',drag=null,mode='2d';const sceneData={};let pageNames=Object.keys(presets);
+let items=[],sel=null,seq=0,scene='오프닝',drag=null,mode='2d';const sceneData={};let pageNames=[];
 const presets={
 '오프닝':[['block','상징물',420,65,160,55],['person','출연자',475,230,58,105],['camera','INST',185,430,55,65],['camera','FS',475,470,55,65],['camera','타이트',700,445,55,65]],
 '펀치':[['camera','모니터 거치',140,130,48,56],['block','펀치 기계',425,105,150,65],['camera','고프로 (60fps)',760,130,48,56],['person','출연자',470,260,58,105],['camera','FS',145,310,52,60],['camera','얼굴 타이트',145,405,52,60],['camera','리액션 1',145,500,52,60],['camera','정수기',760,420,52,60]],
 '펀치 측정 촬영':[['block','측정 장비',300,315,220,65],['block','펀치기계',660,120,145,65],['person','출연자',360,170,58,100],['camera','1S',260,460,55,65],['camera','FS',430,460,55,65],['camera','1S',600,460,55,65],['camera','리액션',790,440,55,65]]};
+pageNames=Object.keys(presets);
 const uid=()=>++seq;
 function fresh(t,n,x,y,w,h){return {id:uid(),type:t,name:n,x,y,w,h,color:t==='camera'?'#dceaff':t==='person'?'#e9a66d':'#ffffff',stroke:t==='camera'?'#2878df':'#222222',angle:0,fov:55}}
 function loadScene(n){if(scene)sceneData[scene]=items.map(o=>({...o}));scene=n;items=sceneData[n]?sceneData[n].map(o=>({...o})):(presets[n]||[]).map(a=>fresh(...a));sel=null;render();renderPages()}
